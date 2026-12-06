@@ -492,7 +492,7 @@ Integration tests also check that a failed live weather refresh does not remove 
 
 The main event planning workflow has additionally been exercised locally through the browser using a real weather forecast.
 
-Final full suite and cloud deployment verification should be completed before submission.
+On 6 December 2026, all 102 automated tests passed in the local development environment. Cloud deployment and performance verification remain separate validation steps.
 
 ## 14. Cloud deployment
 
