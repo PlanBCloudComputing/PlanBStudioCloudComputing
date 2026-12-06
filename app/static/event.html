@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Event Workspace | Plan B Studio</title>
+<link rel="stylesheet" href="style.css">
+
+<style>
+  .workspace-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+    gap: 1rem;
+  }
+
+  .workspace-card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 1.25rem;
+    box-shadow: var(--shadow);
+  }
+
+  .workspace-card p {
+    margin-bottom: .5rem;
+  }
+
+  .card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    margin-top: 1rem;
+  }
+
+  .forecast-strip {
+    display: flex;
+    overflow-x: auto;
+    gap: .75rem;
+    padding: .75rem 0;
+  }
+
+  .forecast-hour {
+    flex: 0 0 125px;
+    text-align: center;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: .75rem;
+  }
+
+  .forecast-hour p {
+    margin: .25rem 0;
+    font-size: .85rem;
+  }
+
+  .score-track {
+    height: 18px;
+    background: var(--line);
+    border-radius: 10px;
+    overflow: hidden;
+    margin: .75rem 0;
+  }
+
+  .score-fill {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 10px;
+  }
+
+  .check-label {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+  }
+
+  .workspace-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin: 1rem 0;
+  }
+
+  .plan-item {
+    padding: .75rem 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .workspace-card form.stack {
+    padding: 1rem;
+    box-shadow: none;
+  }
+
+  section {
+    scroll-margin-top: 100px;
+  }
+</style>
+</head>
+
+<body>
+
+<nav>
+  <a href="index.html">Plan B Studio</a>
+  <a href="events.html">Events</a>
+  <a href="members.html" id="members-link">Members</a>
+  <a href="decisions.html" id="decisions-link">Decisions</a>
+  <a href="#" id="logout" hidden>Log out</a>
+  <span class="who" id="who"></span>
+</nav>
+
+<main>
+
+  <a href="events.html">Back to your events</a>
+
+  <h1 id="event-title">Loading event...</h1>
+  <p id="event-details"></p>
+  <p id="event-role" class="hint"></p>
+  <p id="page-message" class="msg" role="status"></p>
+
+  <div id="workspace" hidden>
+
+    <div class="workspace-links">
+      <a href="#activities">Activities</a>
+      <a href="#weather">Weather forecast</a>
+      <a href="#plans">Plan builder</a>
+      <a href="#comparisons">Compare plans</a>
+    </div>
+
+    <section id="activities">
+
+      <h2>1. Build your programme</h2>
+
+      <p>
+        Create activities with weather tolerances and
+        optional indoor alternatives.
+      </p>
+
+      <p id="activity-message" class="msg" role="status"></p>
+
+      <div id="activity-list" class="workspace-grid"></div>
+
+      <form id="activity-form" class="stack" hidden>
+
+        <h3 id="activity-form-title">Add an activity</h3>
+
+        <label>Activity name
+          <input name="title" required>
+        </label>
+
+        <label>Start time
+          <input name="start_time" type="time" required>
+        </label>
+
+        <label>Duration (minutes)
+          <input name="duration_minutes" type="number"
+                 min="5" max="480" value="60" required>
+        </label>
+
+        <label class="check-label">
+          <input name="outdoor" type="checkbox" checked>
+          Outdoor activity
+        </label>
+
+        <label>Maximum precipitation probability (%)
+          <input name="max_precip_prob" type="number"
+                 min="0" max="100" value="40" required>
+        </label>
+
+        <label>Maximum wind speed (km/h)
+          <input name="max_wind_kmh" type="number"
+                 min="0" max="120" value="30" required>
+        </label>
+
+        <label>Activity lead
+          <select name="lead_user_id">
+            <option value="">Unassigned</option>
+          </select>
+        </label>
+
+        <label>Indoor fallback name
+          <input name="fallback_title"
+                 placeholder="Indoor games">
+        </label>
+
+        <label>Fallback duration (minutes)
+          <input name="fallback_duration_minutes"
+                 type="number" min="5" max="480">
+        </label>
+
+        <label>Notes
+          <textarea name="notes" rows="3"></textarea>
+        </label>
+
+        <button type="submit" id="activity-submit">
+          Add activity
+        </button>
+
+        <button type="button" class="secondary"
+                id="cancel-activity" hidden>
+          Cancel editing
+        </button>
+
+      </form>
+
+    </section>
+
+    <section id="weather">
+
+      <h2>2. Check the weather</h2>
+
+      <p>
+        View the saved hourly forecast or fetch a new
+        forecast from Open-Meteo.
+      </p>
+
+      <button id="refresh-weather" hidden>
+        Fetch live forecast
+      </button>
+
+      <p id="weather-message" class="msg" role="status"></p>
+      <p id="forecast-info" class="hint"></p>
+
+      <div id="forecast-strip" class="forecast-strip"></div>
+
+    </section>
+
+    <section id="plans">
+
+      <h2>3. Build alternative plans</h2>
+
+      <p>
+        Create up to three plans. Change activity timings
+        or select indoor fallbacks to build alternatives.
+      </p>
+
+      <p id="plan-message" class="msg" role="status"></p>
+
+      <form id="plan-form" class="row" hidden>
+
+        <label>Plan name
+          <input name="label" required
+                 placeholder="Original Plan">
+        </label>
+
+        <button type="submit">Create plan</button>
+
+      </form>
+
+      <div id="plan-list" class="workspace-grid"></div>
+
+    </section>
+
+    <section id="comparisons">
+
+      <h2>4. Compare plan robustness</h2>
+
+      <p>
+        Test your plans against randomly altered versions
+        of the same saved forecast.
+      </p>
+
+      <p class="hint">
+        Robustness scores represent the share of simulations
+        within the chosen weather tolerances. They are not
+        probabilities of event success.
+      </p>
+
+      <p id="comparison-message" class="msg" role="status"></p>
+
+      <form id="comparison-form" class="stack" hidden>
+
+        <h3>Select plans to compare</h3>
+
+        <div id="comparison-options"></div>
+
+        <label>Number of simulations
+          <select name="runs">
+            <option value="500">500 simulations</option>
+            <option value="2000">2,000 simulations</option>
+            <option value="5000">5,000 simulations</option>
+          </select>
+        </label>
+
+        <label>Random seed (optional)
+          <input name="seed" type="number"
+                 min="0" max="2147483647" step="1"
+                 placeholder="Automatically generated">
+        </label>
+
+        <p class="hint">
+          Using the same seed, forecast snapshot and unchanged
+          plans allows the results to be reproduced.
+        </p>
+
+        <button type="submit">Run comparison</button>
+
+      </form>
+
+      <h3>Comparison results</h3>
+
+      <div id="comparison-results" class="workspace-grid"></div>
+
+      <h2>Previous comparisons</h2>
+
+      <div id="comparison-history" class="workspace-grid"></div>
+
+    </section>
+
+  </div>
+
+</main>
+
+<script src="common.js"></script>
+<script src="event.js"></script>
+
+</body>
+</html>

@@ -15,6 +15,7 @@
   <a href="index.html">Plan B Studio</a>
   <a href="register.html">Register</a>
   <a href="login.html">Log in</a>
+  <a href="events.html">Events</a>
   <a href="members.html">Members</a>
   <a href="decisions.html">Decisions</a>
   <a href="#" id="logout" hidden>Log out</a>
@@ -83,7 +84,7 @@ setupNav();
 if (getToken()) {
   const cta = document.getElementById("cta");
   cta.replaceChildren();
-  [["Members and roles", "members.html", "button"], ["Decision log", "decisions.html", "button secondary"]].forEach(function (item) {
+  [["Your events", "events.html", "button"], ["Members and roles", "members.html", "button secondary"], ["Decision log", "decisions.html", "button secondary"]].forEach(function (item) {
     const a = document.createElement("a");
     a.className = item[2];
     a.href = item[1];

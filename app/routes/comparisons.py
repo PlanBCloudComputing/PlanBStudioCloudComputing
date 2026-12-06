@@ -58,7 +58,7 @@ def create_comparison(event_id):
 
     plan_ids = body.get("plan_ids")
     runs = body.get("runs", 500)
-    seed = body.get("seed", secrets.randbits(63))
+    seed = body.get("seed", secrets.randbits(31))
     snapshot_id = body.get("snapshot_id")
 
     if not isinstance(plan_ids, list) or not 1 <= len(plan_ids) <= 3:

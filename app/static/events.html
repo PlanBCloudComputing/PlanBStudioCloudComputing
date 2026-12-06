@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your Events | Plan B Studio</title>
+<link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+<nav>
+  <a href="index.html">Plan B Studio</a>
+  <a href="events.html">Events</a>
+  <a href="members.html">Members</a>
+  <a href="decisions.html">Decisions</a>
+  <a href="#" id="logout" hidden>Log out</a>
+  <span class="who" id="who"></span>
+</nav>
+
+<main>
+  <h1>Your events</h1>
+  <p>Create an outdoor event or continue planning an existing one.</p>
+
+  <p id="message" class="msg" role="status"></p>
+
+  <h2>Existing events</h2>
+  <ul id="event-list" class="links"></ul>
+
+  <button id="load-more" class="secondary" hidden>
+    Load more events
+  </button>
+
+  <h2>Create an event</h2>
+
+  <form id="event-form" class="stack">
+
+    <label>Event name
+      <input name="title" required
+             placeholder="Summer Festival">
+    </label>
+
+    <label>Event date
+      <input name="event_date" type="date" required>
+    </label>
+
+    <label>Timezone
+      <input name="timezone" value="Europe/London" required>
+    </label>
+
+    <label>Venue name
+      <input name="venue_name" required
+             placeholder="Victoria Park">
+    </label>
+
+    <label>Latitude
+      <input name="venue_lat" type="number"
+             min="-90" max="90" step="any" required>
+    </label>
+
+    <label>Longitude
+      <input name="venue_lon" type="number"
+             min="-180" max="180" step="any" required>
+    </label>
+
+    <p class="hint">
+      The venue coordinates are used to retrieve
+      the local weather forecast.
+    </p>
+
+    <button type="submit">Create event</button>
+
+  </form>
+</main>
+
+<script src="common.js"></script>
+
+<script>
+const message = document.getElementById("message");
+const eventList = document.getElementById("event-list");
+const form = document.getElementById("event-form");
+const loadMore = document.getElementById("load-more");
+
+let offset = 0;
+const pageSize = 50;
+
+/* Retrieve and display events visible to the current user. */
+async function loadEvents() {
+  loadMore.disabled = true;
+
+  const result = await api(
+    "GET",
+    "/events?limit=" + pageSize + "&offset=" + offset
+  );
+
+  loadMore.disabled = false;
+
+  if (handleUnauthorized(result)) return;
+
+  if (!result.ok) {
+    showMessage(message, errorText(result), "error");
+    return;
+  }
+
+  if (offset === 0) {
+    eventList.replaceChildren();
+  }
+
+  if (offset === 0 && result.data.length === 0) {
+    const item = document.createElement("li");
+    item.textContent = "No events yet. Create one below.";
+    eventList.appendChild(item);
+  }
+
+  result.data.forEach(function (event) {
+    const item = document.createElement("li");
+    const link = document.createElement("a");
+    const title = document.createElement("strong");
+    const details = document.createElement("span");
+
+    title.textContent = event.title;
+
+    details.textContent =
+      event.event_date + " | " +
+      event.venue_name + " | Role: " +
+      event.role;
+
+    link.href =
+      "event.html?event_id=" +
+      encodeURIComponent(event.id);
+
+    link.addEventListener("click", function () {
+      rememberEvent(event.id);
+    });
+
+    link.append(title, details);
+    item.appendChild(link);
+    eventList.appendChild(item);
+  });
+
+  offset += result.data.length;
+  loadMore.hidden = result.data.length < pageSize;
+}
+
+/* Create an event and open its planning workspace. */
+form.addEventListener("submit", async function (event) {
+  event.preventDefault();
+
+  const values = new FormData(form);
+
+  const body = {
+    title: values.get("title").trim(),
+    event_date: values.get("event_date"),
+    timezone: values.get("timezone").trim(),
+    venue_name: values.get("venue_name").trim(),
+    venue_lat: Number(values.get("venue_lat")),
+    venue_lon: Number(values.get("venue_lon"))
+  };
+
+  const button = form.querySelector("button");
+  button.disabled = true;
+
+  showMessage(message, "Creating event...", "");
+
+  const result = await api("POST", "/events", body);
+
+  button.disabled = false;
+
+  if (handleUnauthorized(result)) return;
+
+  if (!result.ok) {
+    showMessage(message, errorText(result), "error");
+    return;
+  }
+
+  rememberEvent(result.data.id);
+
+  window.location.href =
+    "event.html?event_id=" +
+    encodeURIComponent(result.data.id);
+});
+
+loadMore.addEventListener("click", loadEvents);
+
+if (requireLogin()) {
+  setupNav();
+
+  form.elements.event_date.min =
+    new Date().toISOString().slice(0, 10);
+
+  loadEvents();
+}
+</script>
+
+</body>
+</html>
