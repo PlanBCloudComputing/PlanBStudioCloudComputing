@@ -118,3 +118,102 @@ def test_weather_snapshot(client, monkeypatch):
             f"/api/v1/events/{event_id}",
             headers=headers,
         )
+
+@pytest.mark.parametrize(
+    "exception, expected_status, expected_error",
+    [
+        (
+            weather.UpstreamRateLimited,
+            503,
+            "upstream_rate_limited",
+        ),
+        (
+            weather.UpstreamUnavailable,
+            503,
+            "upstream_unavailable",
+        ),
+        (
+            weather.UpstreamBadResponse,
+            502,
+            "upstream_bad_response",
+        ),
+    ],
+)
+def test_weather_failure_preserves_cache(
+    client, monkeypatch, exception,
+    expected_status, expected_error
+):
+    """Verify provider failures preserve the saved forecast."""
+
+    headers = make_user(client)
+
+    response = client.post(
+        "/api/v1/events",
+        json=event_data(),
+        headers=headers,
+    )
+    assert response.status_code == 201
+
+    event_id = response.json["id"]
+    event_url = f"/api/v1/events/{event_id}"
+
+    try:
+        forecast = {
+            "hourly": {
+                "time": [
+                    f"{event_data()['event_date']}T12:00"
+                ],
+                "precipitation_probability": [20],
+                "precipitation": [0.1],
+                "wind_speed_10m": [15],
+                "temperature_2m": [10],
+            }
+        }
+
+        monkeypatch.setattr(
+            weather,
+            "fetch_forecast",
+            lambda *args: forecast,
+        )
+
+        response = client.post(
+            event_url + "/weather/refresh",
+            headers=headers,
+        )
+
+        assert response.status_code == 201
+        snapshot_id = response.json["id"]
+
+        def failed_forecast(*args):
+            raise exception("Simulated provider failure")
+
+        monkeypatch.setattr(
+            weather,
+            "fetch_forecast",
+            failed_forecast,
+        )
+
+        response = client.post(
+            event_url + "/weather/refresh",
+            headers=headers,
+        )
+
+        assert response.status_code == expected_status
+        assert response.json["error"] == expected_error
+        assert response.json["cached_snapshot_id"] == snapshot_id
+
+        if expected_status == 503:
+            assert response.headers["Retry-After"] == "60"
+
+        response = client.get(
+            event_url + "/weather",
+            headers=headers,
+        )
+
+        assert response.status_code == 200
+        assert response.json["id"] == snapshot_id
+        assert response.json["source"] == "cache"
+        assert response.json["hourly"] == forecast["hourly"]
+
+    finally:
+        client.delete(event_url, headers=headers)
