@@ -29,12 +29,13 @@ def create_app():
     from app.routes.decisions import decisions_bp
     from app.routes.members import members_bp
     from app.routes.events import bp as events_bp
-
+    from app.routes.weather import bp as weather_bp
     app = Flask(__name__)
     app.register_blueprint(auth_bp)
     app.register_blueprint(members_bp)
     app.register_blueprint(decisions_bp)
     app.register_blueprint(events_bp)
+    app.register_blueprint(weather_bp)
 
     @app.after_request
     def add_instance_header(response):
