@@ -14,6 +14,7 @@
   <a href="index.html">Plan B Studio</a>
   <a href="register.html">Register</a>
   <a href="login.html">Log in</a>
+  <a href="events.html">Events</a>
   <a href="members.html">Members</a>
   <a href="decisions.html">Decisions</a>
   <a href="#" id="logout" hidden>Log out</a>
@@ -41,7 +42,7 @@ form.addEventListener("submit", async function (event) {
   const result = await api("POST", "/auth/login", { email: data.get("email"), password: data.get("password") });
   if (result.ok) {
     setToken(result.data.access_token);
-    window.location.href = "members.html";
+   window.location.href = "events.html";
   } else {
     showMessage(msg, errorText(result), "error");
   }
