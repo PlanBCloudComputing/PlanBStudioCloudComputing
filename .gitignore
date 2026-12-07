@@ -34,3 +34,7 @@ Thumbs.db
 *.mov
 *.mkv
 locust_*.html
+
+# Local-only notes and generated test passwords
+local/
+results/
