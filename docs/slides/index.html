@@ -1,0 +1,293 @@
+<!doctype html>
+<!-- docs/slides/index.html: scroll-through slides for the infrastructure part of the video.
+     Purpose: project introduction, architecture, HTTPS, the deployment code and the scaling demo.
+     One self-contained file: each <section> is one full screen. Scroll, or use the arrow keys,
+     Page Up / Page Down or the space bar to move one slide at a time. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plan B Studio</title>
+<style>
+  :root {
+    --bg: #f6f4ee; --panel: #ffffff; --text: #17212b; --muted: #4d5967; --line: #dcd8cc;
+    --accent: #0f5f4c; --sun: #f0a30a; --bad: #a8231b; --code-bg: #13201b; --code: #e6efe9;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-snap-type: y mandatory; overflow-y: scroll; scroll-behavior: smooth; }
+  body { background: var(--bg); color: var(--text);
+         font: clamp(16px, 1.25vw, 24px)/1.5 system-ui, "Segoe UI", sans-serif; }
+  section { min-height: 100vh; scroll-snap-align: start; display: flex; flex-direction: column;
+            justify-content: center; padding: 6vh 7vw; position: relative; }
+  h1 { font-size: 3.4em; line-height: 1.05; letter-spacing: -.035em; margin-bottom: .3em; }
+  h2 { font-size: 2.1em; line-height: 1.1; letter-spacing: -.025em; margin-bottom: .6em; }
+  p.lead { font-size: 1.3em; color: var(--muted); max-width: 40em; margin-bottom: 1.4em; }
+  .tag { position: absolute; top: 3vh; right: 3vw; font-size: .8em; font-weight: 650; color: var(--accent);
+         border: 1.5px solid var(--accent); border-radius: 99px; padding: .2em .9em; }
+  .live { display: inline-block; background: var(--bad); color: #fff; font-size: .45em; font-weight: 700;
+          border-radius: 6px; padding: .2em .6em; vertical-align: middle; letter-spacing: .02em; }
+  table { border-collapse: collapse; width: 100%; max-width: 52em; background: var(--panel);
+          border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  th, td { text-align: left; padding: .65em 1em; border-bottom: 1px solid var(--line); }
+  th { font-size: .8em; color: var(--muted); }
+  tr:last-child td { border-bottom: 0; }
+  td.num { font-variant-numeric: tabular-nums; font-weight: 650; }
+  .todo { background: #ffe58a; color: var(--text); padding: 0 .3em; border-radius: 4px; }
+  .split { display: grid; gap: 3vw; align-items: start; }
+  @media (min-width: 64em) { .split { grid-template-columns: 1.45fr 1fr; } }
+  pre { background: var(--code-bg); color: var(--code); border-radius: 14px; padding: 1.1em 1.3em;
+        font: .88em/1.7 "Cascadia Mono", Consolas, ui-monospace, monospace; overflow-x: auto; }
+  pre b { background: rgb(240 163 10 / .28); color: #ffe2a3; font-weight: 600; border-radius: 4px; }
+  pre i { color: #8fb3a5; font-style: normal; }
+  .file { font-size: .8em; font-weight: 700; color: var(--muted); margin-bottom: .4em; }
+  ul.points { list-style: none; display: grid; gap: .9em; }
+  ul.points li { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: .8em 1em; }
+  ul.points strong { display: block; color: var(--accent); }
+  .cmds { display: grid; gap: .9em; max-width: 68em; }
+  .cmds pre { font-size: .8em; white-space: pre-wrap; word-break: break-all; }
+  svg { width: 100%; max-width: 74em; height: auto; }
+  svg .box { fill: var(--panel); stroke: var(--line); stroke-width: 2; }
+  svg .inst { fill: #e3efea; stroke: var(--accent); stroke-width: 2; }
+  svg .wire { stroke: var(--accent); stroke-width: 2.5; fill: none; marker-end: url(#arrow); }
+  svg text { fill: var(--text); font-size: 16px; text-anchor: middle; }
+  svg text.title { font-weight: 700; font-size: 18px; }
+  svg text.small { fill: var(--muted); font-size: 14px; }
+  #count { position: fixed; bottom: 2vh; right: 2vw; font-size: .75em; color: var(--muted);
+           font-variant-numeric: tabular-nums; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+
+<section>
+  <h1>Plan B Studio</h1>
+  <p class="lead">Plan an outdoor event with a rainy-day fallback for every activity, stress-tested against a real weather forecast.<br>ECS781P Cloud Computing, group <span class="todo">GROUP NUMBER</span></p>
+  <table>
+    <tr><th>Student</th><th>Student ID</th><th>Built</th></tr>
+    <tr><td>Alvi Hossain</td><td class="todo">ID</td><td>Cloud infrastructure, deployment, HTTPS, scaling</td></tr>
+    <tr><td>Katie Dowle</td><td class="todo">ID</td><td>REST API, weather integration, forecast stress test</td></tr>
+    <tr><td>Steven <span class="todo">SURNAME</span></td><td class="todo">ID</td><td>Database roles and policies, authentication, accounts</td></tr>
+  </table>
+</section>
+
+<section>
+  <span class="tag">How it fits together</span>
+  <h2>Architecture</h2>
+  <svg viewBox="0 0 1000 420" role="img" aria-label="A browser connects over HTTPS to Cloud Run, which runs up to three identical containers. They read secrets from Secret Manager, store data in Cloud SQL and call the Open-Meteo weather service.">
+    <defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#0f5f4c"/></marker></defs>
+    <rect class="box" x="20" y="150" width="150" height="90" rx="12"/>
+    <text class="title" x="95" y="190">Browser</text><text class="small" x="95" y="214">or load test</text>
+    <rect class="box" x="300" y="40" width="320" height="320" rx="16"/>
+    <text class="title" x="460" y="76">Google Cloud Run</text>
+    <rect class="inst" x="330" y="100" width="260" height="64" rx="10"/><text x="460" y="138">Container 1: Flask + gunicorn</text>
+    <rect class="inst" x="330" y="184" width="260" height="64" rx="10"/><text x="460" y="222">Container 2 (added under load)</text>
+    <rect class="inst" x="330" y="268" width="260" height="64" rx="10"/><text x="460" y="306">Container 3 (added under load)</text>
+    <rect class="box" x="760" y="40" width="220" height="80" rx="12"/><text class="title" x="870" y="74">Secret Manager</text><text class="small" x="870" y="98">passwords, token key</text>
+    <rect class="box" x="760" y="160" width="220" height="90" rx="12"/><text class="title" x="870" y="198">Cloud SQL</text><text class="small" x="870" y="222">PostgreSQL 16</text>
+    <rect class="box" x="760" y="290" width="220" height="80" rx="12"/><text class="title" x="870" y="324">Open-Meteo</text><text class="small" x="870" y="348">external weather API</text>
+    <path class="wire" d="M172 195 L296 195"/><text class="small" x="234" y="182">HTTPS</text>
+    <path class="wire" d="M756 80 L626 120"/><text class="small" x="690" y="82">at start-up</text>
+    <path class="wire" d="M624 205 L756 205"/><text class="small" x="690" y="193">private socket</text>
+    <path class="wire" d="M624 300 L756 328"/><text class="small" x="690" y="296">HTTPS</text>
+  </svg>
+</section>
+
+<section>
+  <span class="tag">Task 2.1 · HTTPS</span>
+  <h2>Served over HTTPS <span class="live">LIVE DEMO</span></h2>
+  <ul class="points">
+    <li><strong>Secure address</strong>planb-api-127426028241.europe-west2.run.app</li>
+    <li><strong>Certificate</strong>Issued by Google Trust Services, renewed by Google</li>
+    <li><strong>Plain HTTP</strong>Answered with a 302 redirect to HTTPS</li>
+  </ul>
+  <div class="cmds" style="margin-top:1.2em"><pre>curl.exe -I http://planb-api-127426028241.europe-west2.run.app</pre></div>
+</section>
+
+<section>
+  <span class="tag">Task 1 · Configuration</span>
+  <h2>The container</h2>
+  <div class="split">
+    <div><p class="file">Dockerfile</p>
+<pre>FROM python:3.12-slim
+
+ENV PYTHONUNBUFFERED=1
+WORKDIR /srv
+
+<b>COPY requirements.txt .</b>
+<b>RUN pip install --no-cache-dir -r requirements.txt</b>
+
+COPY app ./app
+
+<b>CMD exec gunicorn --bind :$PORT --workers 1 --threads 8 --timeout 60 "app:create_app()"</b></pre></div>
+    <ul class="points">
+      <li><strong>Small image</strong>Slim Python, only the app folder is copied.</li>
+      <li><strong>Cached layers</strong>Dependencies are installed before the code is added.</li>
+      <li><strong>One process, 8 threads</strong>Scaling is done by adding containers, not processes.</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <span class="tag">Task 1 · Configuration</span>
+  <h2>Deployment and autoscaling</h2>
+  <div class="split">
+    <div><p class="file">scripts/deploy.sh (shortened)</p>
+<pre>gcloud run deploy "$SERVICE" \
+  --source . \
+  --region "$REGION" \
+  --allow-unauthenticated \
+  <b>--max-instances 3</b> \
+  <b>--min-instances 0</b> \
+  <b>--concurrency 4</b> \
+  <b>--cpu 1</b> \
+  --memory 512Mi \
+  --timeout 60 \
+  --cpu-boost \
+  --add-cloudsql-instances "$CONN" \
+  --set-secrets "JWT_SECRET=planb-jwt-secret:latest,
+                 DB_PASSWORDS_JSON=planb-db-passwords:latest" \
+  --set-env-vars "DB_NAME=planb,DB_INSTANCE_CONNECTION_NAME=$CONN"</pre></div>
+    <ul class="points">
+      <li><strong>Concurrency 4</strong>A fifth request at the same time needs another container.</li>
+      <li><strong>0 to 3 containers</strong>Nothing running when idle; the cap protects cost and the database.</li>
+      <li><strong>Built-in load balancer</strong>Cloud Run spreads requests across the containers.</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <span class="tag">Cloud database · Connection</span>
+  <h2>Reaching Cloud SQL securely</h2>
+  <div class="split">
+    <div><p class="file">app/config.py (shortened)</p>
+<pre>def db_host():
+    <i>"""Cloud SQL socket on Cloud Run, else DB_HOST."""</i>
+    connection_name = os.environ.get("DB_INSTANCE_CONNECTION_NAME")
+    if connection_name:
+        <b>return "/cloudsql/" + connection_name</b>
+    return os.environ.get("DB_HOST", "localhost")
+
+
+def db_password(role):
+    raw = <b>os.environ.get("DB_PASSWORDS_JSON")</b>
+    if not raw:
+        raise RuntimeError("DB_PASSWORDS_JSON is not set")
+    passwords = json.loads(raw)
+    return passwords[role]</pre></div>
+    <ul class="points">
+      <li><strong>Private socket</strong>No database password travels over the open internet.</li>
+      <li><strong>No secrets in code</strong>Passwords arrive from Secret Manager as environment variables.</li>
+      <li><strong>One password per role</strong>The app never logs in as the database administrator.</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <span class="tag">Stateless app</span>
+  <h2>Health checks and instance identity</h2>
+  <div class="split">
+    <div><p class="file">app/__init__.py (shortened)</p>
+<pre><b>INSTANCE_ID = uuid.uuid4().hex[:8]</b>
+
+@app.after_request
+def add_instance_header(response):
+    <b>response.headers["X-Served-By"] = INSTANCE_ID</b>
+    return response
+
+@app.get("/api/v1/readyz")
+def readyz():
+    try:
+        with db.get_conn("viewer") as conn:
+            <b>conn.execute("SELECT 1")</b>
+    except Exception:
+        ...  <i># 503 with Retry-After</i>
+    return jsonify(status="ready")</pre></div>
+    <ul class="points">
+      <li><strong>Who answered?</strong>Every response names the container that served it.</li>
+      <li><strong>healthz and readyz</strong>"Is the process alive?" and "Can it reach the database?"</li>
+      <li><strong>No local state</strong>Any container can serve any request.</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <span class="tag">Cloud database · Persistence</span>
+  <h2>Data survives a restart <span class="live">LIVE DEMO</span></h2>
+  <p class="lead">Open the event, replace every running container with a new revision, then reload.</p>
+  <div class="cmds">
+    <pre>gcloud run services update planb-api --region europe-west2 --update-env-vars RESTART=video</pre>
+    <pre>curl.exe https://planb-api-127426028241.europe-west2.run.app/api/v1/whoami</pre>
+  </div>
+</section>
+
+<section>
+  <span class="tag">Task 1 · The experiment</span>
+  <h2>Does scaling help?</h2>
+  <div class="split">
+    <div><p class="file">loadtest/locustfile.py (shortened)</p>
+<pre>@task(4)
+def compare(self):
+    self.call("POST", ".../events/%s/comparisons" % self.event_id,
+              "compare (500 runs)",
+              <b>json={"plan_ids": self.plan_ids, "runs": 500}</b>)
+
+def call(self, method, path, name, **kwargs):
+    response = self.client.request(method, path, name=name, **kwargs)
+    <b>served_by[response.headers.get("X-Served-By", ...)] += 1</b>
+    return response</pre></div>
+    <ul class="points">
+      <li><strong>40 simulated users</strong>Browsing plans and running stress tests.</li>
+      <li><strong>Real CPU work</strong>Each comparison reruns the plan 500 times.</li>
+      <li><strong>Only one change</strong>Same load, first with 1 container allowed, then 3.</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <span class="tag">Task 1 · Demonstration</span>
+  <h2>Same load, 1 container then 3 <span class="live">LIVE DEMO</span></h2>
+  <div class="cmds">
+    <p class="file">A. Allow one container, then load it</p>
+    <pre>gcloud run services update planb-api --region europe-west2 --min-instances 1 --max-instances 1</pre>
+    <pre>locust -f loadtest/locustfile.py --headless -u 40 -r 4 -t 90s --host https://planb-api-127426028241.europe-west2.run.app</pre>
+    <p class="file">B. Allow three containers, same load</p>
+    <pre>gcloud run services update planb-api --region europe-west2 --max-instances 3</pre>
+    <pre>locust -f loadtest/locustfile.py --headless -u 40 -r 4 -t 90s --host https://planb-api-127426028241.europe-west2.run.app</pre>
+  </div>
+</section>
+
+<section>
+  <span class="tag">Task 1 · Results</span>
+  <h2>What three containers changed</h2>
+  <p class="lead">Measured on 7 December with 4-minute runs. Details: docs/SCALING_RESULTS.md</p>
+  <table>
+    <tr><th></th><th>Max 1 container</th><th>Max 3 containers</th></tr>
+    <tr><td>Successful requests per second</td><td class="num">about 3.0</td><td class="num">about 8.0</td></tr>
+    <tr><td>Rejected as "too many requests"</td><td class="num">76%</td><td class="num">3%</td></tr>
+    <tr><td>Successful stress tests</td><td class="num">189</td><td class="num">620</td></tr>
+    <tr><td>Requests per container</td><td class="num">all on one</td><td class="num">658 / 627 / 627</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>Next: the application</h2>
+  <p class="lead">Katie shows the REST API and the weather integration. Steven shows accounts, security and the database policies.</p>
+</section>
+
+<div id="count" aria-hidden="true"></div>
+<script>
+// Keyboard control and a small slide counter. Scrolling with the mouse works without this.
+const slides = Array.from(document.querySelectorAll("section"));
+const count = document.getElementById("count");
+function current() { return Math.round(window.scrollY / window.innerHeight); }
+function show(index) { slides[Math.max(0, Math.min(slides.length - 1, index))].scrollIntoView(); }
+function update() { count.textContent = (Math.min(current(), slides.length - 1) + 1) + " / " + slides.length; }
+window.addEventListener("keydown", function (event) {
+  if (["ArrowDown", "ArrowRight", "PageDown", " "].includes(event.key)) { event.preventDefault(); show(current() + 1); }
+  if (["ArrowUp", "ArrowLeft", "PageUp"].includes(event.key)) { event.preventDefault(); show(current() - 1); }
+});
+window.addEventListener("scroll", update, { passive: true });
+update();
+</script>
+</body>
+</html>
