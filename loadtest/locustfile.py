@@ -65,19 +65,23 @@ class Organiser(HttpUser):
 
     @task(3)
     def list_plans(self):
+        """Browse: list the plans of this user's event."""
         self.call("GET", "/api/v1/events/%s/plans" % self.event_id, "list plans")
 
     @task(3)
     def read_plan(self):
+        """Browse: open one plan and its items."""
         self.call("GET", "/api/v1/plans/%s" % random.choice(self.plan_ids), "read plan")
 
     @task(4)
     def compare(self):
+        """The CPU-heavy request: stress-test all three plans against 500 altered forecasts."""
         self.call("POST", "/api/v1/events/%s/comparisons" % self.event_id, "compare (500 runs)",
                   json={"plan_ids": self.plan_ids, "runs": 500})
 
     @task(1)
     def edit_activity(self):
+        """A small write, so the database is updated during the test too."""
         self.call("PATCH", "/api/v1/activities/%s" % random.choice(self.activity_ids), "edit activity",
                   json={"notes": "load test"})
 

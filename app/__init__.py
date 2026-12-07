@@ -44,23 +44,26 @@ def create_app():
     app.register_blueprint(comparisons_bp)
     @app.after_request
     def add_instance_header(response):
+        """Add this instance's id to every response, to show which container answered."""
         response.headers["X-Served-By"] = INSTANCE_ID
         return response
 
     @app.get("/")
     def home():
-        # The web screens live in app/static; send visitors of the bare URL to the start page.
+        """Send visitors of the bare URL to the start page in app/static."""
         return redirect("/static/index.html")
 
     @app.get("/api/v1/healthz")
     def healthz():
-        # No database call: checks the process is alive. Under /api/v1 because
-        # Cloud Run's frontend reserves the bare /healthz path (it never reaches us).
+        """Report that the process is alive, without touching the database.
+
+        It sits under /api/v1 because Cloud Run reserves the bare /healthz path.
+        """
         return jsonify(status="ok")
 
     @app.get("/api/v1/readyz")
     def readyz():
-        # Ready only if the database answers; Cloud Run or a person can check this.
+        """Answer 200 only if the database replies, otherwise 503 with Retry-After."""
         try:
             with db.get_conn("viewer") as conn:
                 conn.execute("SELECT 1")
@@ -73,7 +76,7 @@ def create_app():
 
     @app.get("/api/v1/whoami")
     def whoami():
-        # K_REVISION is set by Cloud Run; "local" when running on a laptop.
+        """Return this instance's id and the revision Cloud Run set ('local' on a laptop)."""
         return jsonify(instance_id=INSTANCE_ID, revision=os.environ.get("K_REVISION", "local"))
 
     return app
