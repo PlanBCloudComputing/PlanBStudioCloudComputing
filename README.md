@@ -74,7 +74,7 @@ Authentication uses JSON Web Tokens rather than server side sessions.
 | PyJWT | JSON Web Token authentication |
 | Argon2 | Password hashing |
 | pytest | Automated testing |
-| Locust | Planned cloud load testing |
+| Locust | Cloud load testing |
 
 ## 5. Repository layout
 
@@ -555,9 +555,9 @@ The application also includes an `X-Served-By` response header to help identify 
 
 The comparison endpoint performs genuine computational work by generating forecast variations and evaluating scheduled activities.
 
-This workload is intended to demonstrate Cloud Run autoscaling under concurrent demand.
+This workload was used to demonstrate Cloud Run autoscaling under concurrent demand.
 
-The planned scaling experiment compares two configurations:
+The scaling experiment compared two configurations:
 
 | Configuration | Run A | Run B |
 |---|---|---|
@@ -567,9 +567,7 @@ The planned scaling experiment compares two configurations:
 | Simulated users | 40 | 40 |
 | Test duration | 4 minutes | 4 minutes |
 
-Both runs should use an equivalent workload and cached weather forecasts.
-
-The experiment should measure:
+The experiment measured:
 
 - Requests per second.
 - Median response latency.
@@ -580,9 +578,17 @@ The experiment should measure:
 
 No artificial delays are added to the stress test to generate computational demand.
 
-Actual cloud measurements must be recorded and interpreted after running the experiment.
+### Scaling experiment results
 
-See [docs/SCALING_PLAYBOOK.md](docs/SCALING_PLAYBOOK.md) for the experiment procedure, troubleshooting and evidence requirements.
+| Metric | Run A (Max 1 instance) | Run B (Max 3 instances) |
+|---|---|---|
+| Successful requests per second | Approximately 3 | Approximately 8 |
+| Rejected requests (429) | 76% | 3% |
+| Requests handled per instance | All on one instance | 658 / 627 / 627 |
+
+The results demonstrate that increasing the maximum number of instances improved throughput and significantly reduced the percentage of rejected requests. The distribution of requests across three instances also demonstrates that Cloud Run successfully scaled the application under concurrent demand.
+
+See [docs/SCALING_RESULTS.md](docs/SCALING_RESULTS.md) for the experiment results and [docs/SCALING_PLAYBOOK.md](docs/SCALING_PLAYBOOK.md) for the experiment procedure, troubleshooting and evidence requirements.
 
 ## 16. Shutdown and cost control
 
@@ -629,7 +635,7 @@ Cloud resources must not be deleted before the team's required demonstrations an
 - The initial stress test assumes a regular hourly forecast. Irregular forecast hours, including daylight-saving transitions, require additional validation.
 - Venue coordinates are entered manually.
 - Reproducing a historical comparison requires unchanged activity and plan definitions.
-- Cloud performance and scaling behaviour require experimental verification.
+
 
 Potential future improvements include calibrated weather uncertainty models, automatic venue coordinate lookup, additional weather tolerances and immutable copies of plan definitions for historical comparisons.
 

@@ -1,3 +1,5 @@
+
+"""API routes for creating, retrieving, updating and deleting events."""
 import uuid
 from datetime import date, datetime, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
