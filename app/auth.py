@@ -106,6 +106,7 @@ def require_auth(view):
 
     @wraps(view)
     def wrapper(*args, **kwargs):
+        """Run the view only if the request carries a valid bearer token."""
         header = request.headers.get("Authorization", "")
         scheme, _, token = header.partition(" ")
         if scheme != "Bearer" or not token:
@@ -146,9 +147,12 @@ def require_role(min_role):
         raise ValueError("unknown membership role %r" % (min_role,))
 
     def decorator(view):
+        """Wrap one view with the token check and the role check."""
+
         @require_auth
         @wraps(view)
         def wrapper(*args, **kwargs):
+            """Look up the caller's role on the event and answer 404 or 403 if it is not enough."""
             try:
                 event_id = str(uuid.UUID(str(kwargs.get("event_id"))))
             except ValueError:
