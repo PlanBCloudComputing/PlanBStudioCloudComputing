@@ -55,7 +55,12 @@ class Organiser(HttpUser):
         """Send a request, group it under `name` in the report and count the instance that answered."""
         response = self.client.request(method, path, name=name, **kwargs)
         # No header means Cloud Run turned the request away before it reached an instance (429).
-        served_by[response.headers.get("X-Served-By", "rejected (%s)" % response.status_code)] += 1
+        instance = response.headers.get("X-Served-By")
+        if instance and instance not in served_by:
+            # Printed the first time a container answers, so new containers show up live.
+            seen = 1 + sum(1 for key in served_by if not key.startswith("rejected"))
+            print(">>> new container serving requests: %s (%d so far)" % (instance, seen), flush=True)
+        served_by[instance or "rejected (%s)" % response.status_code] += 1
         return response
 
     @task(3)
