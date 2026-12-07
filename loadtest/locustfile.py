@@ -13,13 +13,18 @@ Important logic:
     forecast already saved in the database, so the weather service is never called here.
   * Every response carries X-Served-By (the instance id). We count them and print the
     table when the test ends: that is the evidence of load balancing.
+  * While it runs, one status line every 5 seconds shows requests, refusals and how many
+    containers have answered. Add --only-summary to hide Locust's own repeating tables.
 """
+import atexit
 import collections
 import itertools
 import os
 import pathlib
 import random
+import time
 
+import gevent
 from locust import HttpUser, between, events, task
 
 ACCOUNTS = int(os.environ.get("PLANB_LOAD_ACCOUNTS", "10"))
@@ -42,14 +47,22 @@ class Organiser(HttpUser):
     def on_start(self):
         """Log in and look up this account's event, plans and activities once."""
         email = "loadtest%d@example.com" % (next(account_numbers) % ACCOUNTS)
-        login = self.call("POST", "/api/v1/auth/login", "login",
-                          json={"email": email, "password": seed_password()})
-        self.client.headers["Authorization"] = "Bearer " + login.json()["access_token"]
-        self.event_id = self.call("GET", "/api/v1/events", "list events").json()[0]["id"]
-        self.plan_ids = [p["id"] for p in self.call(
-            "GET", "/api/v1/events/%s/plans" % self.event_id, "list plans").json()]
-        self.activity_ids = [a["id"] for a in self.call(
-            "GET", "/api/v1/events/%s/activities" % self.event_id, "list activities").json()]
+        login = self.fetch("POST", "/api/v1/auth/login", "login",
+                           json={"email": email, "password": seed_password()})
+        self.client.headers["Authorization"] = "Bearer " + login["access_token"]
+        self.event_id = self.fetch("GET", "/api/v1/events", "list events")[0]["id"]
+        self.plan_ids = [p["id"] for p in self.fetch(
+            "GET", "/api/v1/events/%s/plans" % self.event_id, "list plans")]
+        self.activity_ids = [a["id"] for a in self.fetch(
+            "GET", "/api/v1/events/%s/activities" % self.event_id, "list activities")]
+
+    def fetch(self, method, path, name, **kwargs):
+        """Repeat a start-up request until it succeeds: a full service may refuse it with 429."""
+        while True:
+            response = self.call(method, path, name, **kwargs)
+            if response.status_code == 200:
+                return response.json()
+            time.sleep(1)
 
     def call(self, method, path, name, **kwargs):
         """Send a request, group it under `name` in the report and count the instance that answered."""
@@ -86,10 +99,43 @@ class Organiser(HttpUser):
                   json={"notes": "load test"})
 
 
+def containers_seen():
+    """How many different containers have answered so far."""
+    return sum(1 for key in served_by if not key.startswith("rejected"))
+
+
+@events.test_start.add_listener
+def start_status_lines(environment, **_):
+    """Print a short progress line every 5 seconds while the test runs."""
+    def report():
+        started = time.time()
+        while True:
+            gevent.sleep(5)
+            total = environment.stats.total
+            print("after %3d s: %4d requests, %4d refused, %d container(s) answering"
+                  % (time.time() - started, total.num_requests, total.num_failures, containers_seen()), flush=True)
+
+    environment.status_lines = gevent.spawn(report)
+
+
 @events.test_stop.add_listener
-def print_instance_table(**_):
-    """Print how many requests each instance served."""
-    total = sum(served_by.values()) or 1
-    print("\nRequests served per instance (X-Served-By)")
+def stop_status_lines(environment, **_):
+    """Stop the progress lines when the test ends."""
+    environment.status_lines.kill()
+
+
+def print_instance_table():
+    """Print how many requests each instance served, and how many were refused."""
+    total = sum(served_by.values())
+    if not total:
+        return
+    refused = sum(count for key, count in served_by.items() if key.startswith("rejected"))
+    print("\nRequests served per container (X-Served-By)")
     for instance, count in served_by.most_common():
-        print("  %-12s %6d  %5.1f%%" % (instance, count, 100.0 * count / total))
+        print("  %-16s %6d  %5.1f%%" % (instance, count, 100.0 * count / total))
+    print("TOTAL: %d requests, %d succeeded, %d refused (%.0f%%), %d container(s)\n"
+          % (total, total - refused, refused, 100.0 * refused / total, containers_seen()), flush=True)
+
+
+# At exit, so the table is printed after Locust's own summary and stays on screen.
+atexit.register(print_instance_table)
